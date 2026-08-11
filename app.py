@@ -31,14 +31,13 @@ def init_db():
 
 init_db()
 
-# Global Memory Storage for Session
 APP_CONFIG = {
     "cookies": {},
     "service": "facebook",
     "range": ""
 }
 
-IVAS_BASE_URL = "http://ivasms.com" # আপনার IVAS প্যানেলের মূল লিঙ্ক
+IVAS_BASE_URL = "http://ivasms.com"
 
 def parse_cookies(cookie_input):
     if not cookie_input:
@@ -47,13 +46,11 @@ def parse_cookies(cookie_input):
         return json.loads(cookie_input)
     except:
         cookies = {}
-        for item in cookie_input.split(';'):
+        for item in str(cookie_input).split(';'):
             if '=' in item:
                 k, v = item.strip().split('=', 1)
                 cookies[k] = v
         return cookies
-
-# --- Web Routes ---
 
 @app.route('/')
 def index():
@@ -65,7 +62,7 @@ def history():
 
 @app.route('/api/save-config', methods=['POST'])
 def save_config():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     APP_CONFIG['cookies'] = parse_cookies(data.get('cookies', ''))
     APP_CONFIG['service'] = data.get('service', 'facebook').lower()
     APP_CONFIG['range'] = data.get('range', '')
@@ -102,11 +99,9 @@ def fetch_live_messages():
                 msg = item.get('otp_message', '')
                 msg_range = item.get('range', '')
                 
-                # Filter by Range
                 if APP_CONFIG['range'] and APP_CONFIG['range'] not in msg_range and APP_CONFIG['range'] not in phone:
                     continue
 
-                # Extract OTP
                 otp_match = re.search(r'\b\d{4,8}\b', msg)
                 extracted_otp = otp_match.group(0) if otp_match else "N/A"
 
@@ -120,7 +115,6 @@ def fetch_live_messages():
                 }
                 live_data.append(item_info)
 
-                # Save Success OTP to Database permanently
                 if extracted_otp != "N/A":
                     try:
                         cursor.execute('''
@@ -128,7 +122,7 @@ def fetch_live_messages():
                             (phone_number, range_name, service, otp_code, full_message, date_recorded, timestamp)
                             VALUES (?, ?, ?, ?, ?, ?, ?)
                         ''', (phone, msg_range, APP_CONFIG['service'], extracted_otp, msg, today_str, time_now))
-                    except Exception as e:
+                    except Exception:
                         pass
             
             conn.commit()
@@ -141,11 +135,8 @@ def fetch_live_messages():
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
 
-# --- History Page APIs ---
-
 @app.route('/api/history/dates', methods=['GET'])
 def get_history_dates():
-    """যেসকল তারিখে OTP আছে সেগুলোর লিস্ট দেয়"""
     conn = sqlite3.connect(DB_FILE)
     cursor = conn.cursor()
     cursor.execute('SELECT DISTINCT date_recorded FROM success_otps ORDER BY date_recorded DESC')
@@ -155,7 +146,6 @@ def get_history_dates():
 
 @app.route('/api/history/get', methods=['GET'])
 def get_history_by_date():
-    """নির্দিষ্ট তারিখের সাকসেস ওটিপি লিস্ট দেয়"""
     target_date = request.args.get('date', datetime.now().strftime("%Y-%m-%d"))
     
     conn = sqlite3.connect(DB_FILE)
@@ -183,7 +173,6 @@ def get_history_by_date():
 
 @app.route('/api/history/delete', methods=['DELETE'])
 def delete_history_by_date():
-    """কোনো নির্দিষ্ট তারিখের রেকর্ড পুরো ডিলিট করার জন্য"""
     target_date = request.args.get('date')
     if not target_date:
         return jsonify({"status": "error", "message": "Date is required"}), 400
@@ -196,12 +185,10 @@ def delete_history_by_date():
 
     return jsonify({"status": "success", "message": f"Data for {target_date} deleted successfully!"})
 
-# --- Emulator Bot APIs ---
-
 @app.route('/api/get-number', methods=['GET'])
 def api_get_number():
     res = fetch_live_messages()
-    res_data = res.get_json()
+    res_data = res.get_json() if hasattr(res, 'get_json') else {}
 
     if res_data.get("status") == "success" and len(res_data.get("data", [])) > 0:
         return jsonify({
