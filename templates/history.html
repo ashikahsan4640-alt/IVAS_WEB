@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <title>Success OTP History</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen p-4">
+    <div class="max-w-7xl mx-auto space-y-4">
+        <!-- Header -->
+        <div class="flex justify-between items-center bg-gray-800 p-4 rounded-lg border border-gray-700">
+            <h1 class="text-xl font-bold text-emerald-400">📂 Success OTP Permanent History</h1>
+            <a href="/" class="bg-gray-700 hover:bg-gray-600 text-white font-semibold py-1.5 px-4 rounded text-sm transition">
+                ← Back to Live Dashboard
+            </a>
+        </div>
+
+        <!-- Date Selector & Delete Control -->
+        <div class="bg-gray-800 border border-gray-700 rounded-lg p-4 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center gap-2">
+                <label class="text-sm text-gray-300">Select Date:</label>
+                <select id="dateSelect" onchange="loadHistoryForDate()" class="bg-gray-900 border border-gray-700 rounded p-2 text-sm text-white">
+                    <!-- Dates will be loaded dynamically -->
+                </select>
+            </div>
+            <button onclick="deleteCurrentDateHistory()" class="bg-red-600 hover:bg-red-500 text-white font-semibold py-1.5 px-4 rounded text-sm transition">
+                🗑️ Delete Selected Date History
+            </button>
+        </div>
+
+        <!-- History Table -->
+        <div class="bg-gray-800 border border-gray-700 rounded-lg overflow-hidden">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-gray-700/50 border-b border-gray-700 text-gray-300">
+                    <tr>
+                        <th class="p-3">Phone Number</th>
+                        <th class="p-3">Range</th>
+                        <th class="p-3">Service</th>
+                        <th class="p-3">Received OTP</th>
+                        <th class="p-3">Full Message</th>
+                        <th class="p-3">Saved Time</th>
+                    </tr>
+                </thead>
+                <tbody id="historyTable" class="divide-y divide-gray-700/50">
+                    <tr><td colspan="6" class="p-6 text-center text-gray-500">Loading saved history...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        async function loadDates() {
+            const res = await fetch('/api/history/dates');
+            const data = await res.json();
+            const dateSelect = document.getElementById('dateSelect');
+            
+            dateSelect.innerHTML = '';
+            if (data.dates.length > 0) {
+                data.dates.forEach(d => {
+                    dateSelect.innerHTML += `<option value="${d}">${d}</option>`;
+                });
+                loadHistoryForDate();
+            } else {
+                dateSelect.innerHTML = `<option value="">No History Available</option>`;
+                document.getElementById('historyTable').innerHTML = `<tr><td colspan="6" class="p-6 text-center text-gray-500">No OTPs saved in history database yet.</td></tr>`;
+            }
+        }
+
+        async function loadHistoryForDate() {
+            const selectedDate = document.getElementById('dateSelect').value;
+            if (!selectedDate) return;
+
+            const res = await fetch(`/api/history/get?date=${selectedDate}`);
+            const data = await res.json();
+            const table = document.getElementById('historyTable');
+
+            if (data.status === 'success' && data.data.length > 0) {
+                table.innerHTML = '';
+                data.data.forEach(row => {
+                    table.innerHTML += `
+                        <tr class="hover:bg-gray-750">
+                            <td class="p-3 font-mono font-bold text-blue-400">${row.phone_number}</td>
+                            <td class="p-3">${row.range || 'N/A'}</td>
+                            <td class="p-3 uppercase text-xs font-semibold">${row.service}</td>
+                            <td class="p-3"><span class="bg-green-500/10 text-green-400 border border-green-500/20 px-2 py-0.5 rounded font-mono font-bold">${row.otp}</span></td>
+                            <td class="p-3 text-xs text-gray-300">${row.full_message}</td>
+                            <td class="p-3 text-xs text-gray-400">${row.timestamp}</td>
+                        </tr>`;
+                });
+            } else {
+                table.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-gray-500">No data found for this date.</td></tr>`;
+            }
+        }
+
+        async function deleteCurrentDateHistory() {
+            const selectedDate = document.getElementById('dateSelect').value;
+            if (!selectedDate) return;
+
+            if (confirm(`Are you sure you want to delete all OTP history for ${selectedDate}?`)) {
+                await fetch(`/api/history/delete?date=${selectedDate}`, { method: 'DELETE' });
+                alert('Deleted successfully!');
+                loadDates();
+            }
+        }
+
+        loadDates();
+    </script>
+</body>
+</html>

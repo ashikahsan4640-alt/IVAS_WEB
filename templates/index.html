@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <title>IVAS SMS Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen p-4">
+    <div class="max-w-7xl mx-auto space-y-4">
+        <!-- Header -->
+        <div class="flex justify-between items-center bg-gray-800 p-4 rounded-lg border border-gray-700">
+            <h1 class="text-xl font-bold text-blue-400">IVAS Live SMS Dashboard</h1>
+            <a href="/history" class="bg-purple-600 hover:bg-purple-500 text-white font-semibold py-1.5 px-4 rounded text-sm transition">
+                📂 Success OTP History Page
+            </a>
+        </div>
+
+        <!-- Controls -->
+        <div class="bg-gray-800 border border-gray-700 rounded-lg p-4 grid grid-cols-1 md:grid-cols-4 gap-3">
+            <div class="col-span-2">
+                <label class="text-xs text-gray-400">IVAS Session Cookies</label>
+                <input type="text" id="cookiesInput" placeholder="Paste cookies..." class="w-full bg-gray-900 border border-gray-700 rounded p-2 text-sm text-white">
+            </div>
+            <div>
+                <label class="text-xs text-gray-400">Target Service</label>
+                <select id="serviceInput" class="w-full bg-gray-900 border border-gray-700 rounded p-2 text-sm text-white">
+                    <option value="facebook">Facebook</option>
+                    <option value="whatsapp">WhatsApp</option>
+                    <option value="tiktok">TikTok</option>
+                </select>
+            </div>
+            <div>
+                <label class="text-xs text-gray-400">Number Range</label>
+                <input type="text" id="rangeInput" placeholder="e.g. +88017..." class="w-full bg-gray-900 border border-gray-700 rounded p-2 text-sm text-white">
+            </div>
+            <div class="col-span-4 flex gap-2 mt-2">
+                <button onclick="saveConfig()" class="bg-blue-600 hover:bg-blue-500 py-1.5 px-4 rounded text-sm font-semibold">Save Config</button>
+                <button onclick="fetchLive()" class="bg-emerald-600 hover:bg-emerald-500 py-1.5 px-4 rounded text-sm font-semibold">Refresh</button>
+                <span id="statusMsg" class="text-xs self-center"></span>
+            </div>
+        </div>
+
+        <!-- Live Table -->
+        <div class="bg-gray-800 border border-gray-700 rounded-lg overflow-hidden">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-gray-700/50 border-b border-gray-700">
+                    <tr>
+                        <th class="p-3">Phone</th>
+                        <th class="p-3">Range</th>
+                        <th class="p-3">Service</th>
+                        <th class="p-3">OTP Code</th>
+                        <th class="p-3">Full Message</th>
+                        <th class="p-3">Time</th>
+                    </tr>
+                </thead>
+                <tbody id="liveTable" class="divide-y divide-gray-700/50">
+                    <tr><td colspan="6" class="p-6 text-center text-gray-500">No active data. Save cookies above.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        async function saveConfig() {
+            const cookies = document.getElementById('cookiesInput').value;
+            const service = document.getElementById('serviceInput').value;
+            const range = document.getElementById('rangeInput').value;
+            
+            await fetch('/api/save-config', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ cookies, service, range })
+            });
+            document.getElementById('statusMsg').innerText = "Saved!";
+            fetchLive();
+        }
+
+        async function fetchLive() {
+            try {
+                const res = await fetch('/api/fetch-live');
+                const data = await res.json();
+                const table = document.getElementById('liveTable');
+                
+                if (data.status === 'success' && data.data.length > 0) {
+                    table.innerHTML = '';
+                    data.data.forEach(row => {
+                        table.innerHTML += `
+                            <tr class="hover:bg-gray-750">
+                                <td class="p-3 font-mono font-bold text-blue-400">${row.phone_number}</td>
+                                <td class="p-3">${row.range}</td>
+                                <td class="p-3 uppercase text-xs">${row.service}</td>
+                                <td class="p-3"><span class="bg-green-500/10 text-green-400 border border-green-500/20 px-2 py-0.5 rounded font-mono font-bold">${row.otp}</span></td>
+                                <td class="p-3 text-xs text-gray-300">${row.full_message}</td>
+                                <td class="p-3 text-xs text-gray-400">${row.timestamp}</td>
+                            </tr>`;
+                    });
+                }
+            } catch(e){}
+        }
+        setInterval(fetchLive, 5000);
+    </script>
+</body>
+</html>
