@@ -86,6 +86,7 @@ def fetch_live_messages():
         if response.status_code == 200:
             raw_data = response.json()
             sms_list = raw_data.get('otp_messages', raw_data.get('data', []))
+            numbers_list = raw_data.get('numbers', raw_data.get('my_numbers', []))
             
             live_data = []
             today_str = datetime.now().strftime("%Y-%m-%d")
@@ -94,6 +95,7 @@ def fetch_live_messages():
             conn = sqlite3.connect(DB_FILE)
             cursor = conn.cursor()
 
+            # ১. যদি কোনো নতুন মেসেজ থাকে
             for item in sms_list:
                 phone = item.get('phone_number', '')
                 msg = item.get('otp_message', '')
@@ -107,7 +109,7 @@ def fetch_live_messages():
 
                 item_info = {
                     "phone_number": phone,
-                    "range": msg_range or APP_CONFIG['range'],
+                    "range": msg_range or APP_CONFIG['range'] or "NEPAL",
                     "service": APP_CONFIG['service'],
                     "full_message": msg,
                     "otp": extracted_otp,
@@ -124,6 +126,19 @@ def fetch_live_messages():
                         ''', (phone, msg_range, APP_CONFIG['service'], extracted_otp, msg, today_str, time_now))
                     except Exception:
                         pass
+
+            # ২. যদি কোনো মেসেজ না থাকে, কিন্তু সক্রিয় নাম্বার থাকে তবে শুধু নাম্বারগুলো দেখাবে
+            if not live_data and numbers_list:
+                for num_item in numbers_list:
+                    phone = num_item if isinstance(num_item, str) else num_item.get('number', num_item.get('phone', ''))
+                    live_data.append({
+                        "phone_number": phone,
+                        "range": APP_CONFIG['range'] or "NEPAL",
+                        "service": APP_CONFIG['service'],
+                        "full_message": "Waiting for incoming SMS...",
+                        "otp": "Pending",
+                        "timestamp": time_now
+                    })
             
             conn.commit()
             conn.close()
